@@ -30,7 +30,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "crystal_ball", tier: "diamond", icon: "🔮", name: "Křišťálová koule", description: "Celková odchylka v tipovačce pod 5 % (min. 3 filmy)" },
   { key: "clean_sweep", tier: "diamond", icon: "🧹", name: "Čistý stůl", description: "1. místo u všech filmů jedné tipovačky (min. 3 filmy)" },
   { key: "hattrick", tier: "diamond", icon: "🎩", name: "Hattrick", description: "Vyhrát 3 tipovačky v řadě" },
-  { key: "money_truck", tier: "diamond", icon: "🚚", name: "Dodávka s penězi", description: "Čistý zisk alespoň 200 000 za každý film tipovačky, tj. 1 M při 5 filmech (min. 3 filmy)" },
+  { key: "money_truck", tier: "diamond", icon: "🚚", name: "Dodávka s penězi", description: "Čistý zisk z tipovačky alespoň 1 M" },
   { key: "season_pass", tier: "diamond", icon: "🎟️", name: "Permanentka", description: "50 tipovaček v řadě" },
   { key: "bonus_hunter", tier: "diamond", icon: "🏹", name: "Lovec bonusů", description: "Vyhrát bonusovou tipovačku" },
   { key: "superstar", tier: "gold", icon: "🌟", name: "Superstar", description: "1. místo v tipovačce" },
@@ -64,12 +64,12 @@ export function isRepeatable(def: AchievementDef): boolean {
 const STREAKS: [number, string][] = [[3, "regular_viewer"], [10, "subscriber"], [50, "season_pass"]];
 const FORGETFUL_STREAK = 10;
 const HATTRICK_WINS = 3;
-// Round-wide feats (crystal ball, clean sweep, money truck, optimist/pessimist)
+// Round-wide feats (crystal ball, clean sweep, optimist/pessimist)
 // need a round with at least this many movies — otherwise a one- or two-movie
 // bonus round would make them easy.
 const ROUND_FEAT_MIN_MOVIES = 3;
 const CRYSTAL_BALL_ERROR = 0.05;
-const MONEY_TRUCK_PER_MOVIE = 200_000; // 1M at 5 movies
+const MONEY_TRUCK_PROFIT = 1_000_000;
 const FLOP_LOSS = 250_000;
 const WAY_OFF_FACTOR = 5;
 const BIASED_AVG_ERROR = 0.3;
@@ -212,7 +212,8 @@ export async function roundAchievementStatements(
     }
 
     const profit = (payoutByUser.get(userId) ?? 0) - userGuesses.length * GUESS_COST;
-    if (bigRound && profit >= MONEY_TRUCK_PER_MOVIE * movies.length) {
+    // A fixed bar: out of reach with fewer than 4 movies anyway.
+    if (profit >= MONEY_TRUCK_PROFIT) {
       award(userId, "money_truck", roundSource, round.title);
     }
     if (profit <= -FLOP_LOSS) {
