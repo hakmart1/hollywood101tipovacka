@@ -27,10 +27,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "season_champion", tier: "diamond", icon: "⭐", name: "Hvězda na chodníku slávy", description: "1. místo v sezóně" },
   { key: "season_second", tier: "diamond", icon: "🎞️", name: "Druhý v titulcích", description: "2. místo v sezóně" },
   { key: "season_third", tier: "diamond", icon: "📸", name: "Na červeném koberci", description: "3. místo v sezóně" },
-  { key: "crystal_ball", tier: "diamond", icon: "🔮", name: "Křišťálová koule", description: "Celková odchylka v tipovačce pod 5 %" },
-  { key: "clean_sweep", tier: "diamond", icon: "🧹", name: "Čistý stůl", description: "1. místo u všech filmů jedné tipovačky" },
+  { key: "crystal_ball", tier: "diamond", icon: "🔮", name: "Křišťálová koule", description: "Celková odchylka v tipovačce pod 5 % (min. 3 filmy)" },
+  { key: "clean_sweep", tier: "diamond", icon: "🧹", name: "Čistý stůl", description: "1. místo u všech filmů jedné tipovačky (min. 3 filmy)" },
   { key: "hattrick", tier: "diamond", icon: "🎩", name: "Hattrick", description: "Vyhrát 3 tipovačky v řadě" },
-  { key: "money_truck", tier: "diamond", icon: "🚚", name: "Dodávka s penězi", description: "Čistý zisk z tipovačky alespoň 1 M" },
+  { key: "money_truck", tier: "diamond", icon: "🚚", name: "Dodávka s penězi", description: "Čistý zisk alespoň 200 000 za každý film tipovačky, tj. 1 M při 5 filmech (min. 3 filmy)" },
   { key: "season_pass", tier: "diamond", icon: "🎟️", name: "Permanentka", description: "50 tipovaček v řadě" },
   { key: "bonus_hunter", tier: "diamond", icon: "🏹", name: "Lovec bonusů", description: "Vyhrát bonusovou tipovačku" },
   { key: "superstar", tier: "gold", icon: "🌟", name: "Superstar", description: "1. místo v tipovačce" },
@@ -50,8 +50,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: "forgetful", tier: "raspberry", icon: "🙈", name: "Zapomnětlivec", description: "Vynechat tipovačku po sérii alespoň 10" },
   { key: "snake", tier: "raspberry", icon: "🐍", name: "Had", description: "Propad v žebříčku alespoň o 4 místa" },
   { key: "way_off", tier: "raspberry", icon: "🚀", name: "Mimo mísu", description: "Tip alespoň 5× vyšší než skutečné tržby" },
-  { key: "optimist", tier: "raspberry", icon: "🌈", name: "Optimista bez hranic", description: "Všechny tipy v tipovačce nad skutečností, průměrně víc než 30 % vedle" },
-  { key: "pessimist", tier: "raspberry", icon: "🌧️", name: "Věčný pesimista", description: "Všechny tipy v tipovačce pod skutečností, průměrně víc než 30 % vedle" }
+  { key: "optimist", tier: "raspberry", icon: "🌈", name: "Optimista bez hranic", description: "Všechny tipy v tipovačce nad skutečností, průměrně víc než 30 % vedle (min. 3 filmy)" },
+  { key: "pessimist", tier: "raspberry", icon: "🌧️", name: "Věčný pesimista", description: "Všechny tipy v tipovačce pod skutečností, průměrně víc než 30 % vedle (min. 3 filmy)" }
 ];
 
 const BY_KEY = new Map(ACHIEVEMENTS.map((def) => [def.key, def]));
@@ -64,6 +64,10 @@ export function isRepeatable(def: AchievementDef): boolean {
 const STREAKS: [number, string][] = [[3, "regular_viewer"], [10, "subscriber"], [50, "season_pass"]];
 const FORGETFUL_STREAK = 10;
 const HATTRICK_WINS = 3;
+// Round-wide feats (crystal ball, clean sweep, money truck, optimist/pessimist)
+// need a round with at least this many movies — otherwise a one- or two-movie
+// bonus round would make them easy.
+const ROUND_FEAT_MIN_MOVIES = 3;
 const CRYSTAL_BALL_ERROR = 0.05;
 const MONEY_TRUCK_PER_MOVIE = 200_000; // 1M at 5 movies
 const FLOP_LOSS = 250_000;
@@ -118,6 +122,7 @@ export async function roundAchievementStatements(
   };
 
   const roundSource = `round:${round.id}`;
+  const bigRound = movies.length >= ROUND_FEAT_MIN_MOVIES;
   const movieById = new Map(movies.map((movie) => [movie.id, movie]));
   const guessesByUser = new Map<number, ScoringGuess[]>();
   for (const guess of guesses) {
@@ -141,7 +146,7 @@ export async function roundAchievementStatements(
         award(standing.userId, "bonus_hunter", roundSource, round.title);
       }
     }
-    if (totalActual > 0 && standing.totalAbsError / totalActual < CRYSTAL_BALL_ERROR) {
+    if (bigRound && totalActual > 0 && standing.totalAbsError / totalActual < CRYSTAL_BALL_ERROR) {
       award(standing.userId, "crystal_ball", roundSource, round.title);
     }
   }
@@ -169,7 +174,7 @@ export async function roundAchievementStatements(
     }
   }
   for (const [userId, wins] of movieWinsByUser) {
-    if (movies.length > 1 && wins === movies.length) {
+    if (bigRound && wins === movies.length) {
       award(userId, "clean_sweep", roundSource, round.title);
     }
   }
@@ -196,7 +201,7 @@ export async function roundAchievementStatements(
       }
     }
 
-    if (eligible.has(userId) && biases.length > 0) {
+    if (bigRound && eligible.has(userId) && biases.length >= ROUND_FEAT_MIN_MOVIES) {
       const avgError = biases.reduce((sum, bias) => sum + Math.abs(bias), 0) / biases.length;
       if (avgError > BIASED_AVG_ERROR && biases.every((bias) => bias > 0)) {
         award(userId, "optimist", "", round.title);
@@ -207,7 +212,7 @@ export async function roundAchievementStatements(
     }
 
     const profit = (payoutByUser.get(userId) ?? 0) - userGuesses.length * GUESS_COST;
-    if (profit >= MONEY_TRUCK_PER_MOVIE * movies.length) {
+    if (bigRound && profit >= MONEY_TRUCK_PER_MOVIE * movies.length) {
       award(userId, "money_truck", roundSource, round.title);
     }
     if (profit <= -FLOP_LOSS) {
